@@ -32,7 +32,7 @@ jobs:
         run: |
           python - <<'PY'
           import oci
-          from oci.budget import BudgetsClient
+          from oci.budget import BudgetClient
           from oci.budget.models import CreateBudgetDetails, CreateAlertRuleDetails, Target
           from oci.identity import IdentityClient
           cfg = oci.config.from_file()
@@ -44,7 +44,7 @@ jobs:
           except Exception as e:
               print("get user email failed:", e)
           print("alert email:", email)
-          bc = BudgetsClient(cfg)
+          bc = BudgetClient(cfg)
           existing = bc.list_budgets(compartment_id=tenancy).data
           budget = next((b for b in existing if b.display_name == "free-tier-guard"), None)
           if budget:
