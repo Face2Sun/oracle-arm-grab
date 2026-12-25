@@ -2,7 +2,7 @@ name: grab-oracle-arm
 
 on:
   schedule:
-    - cron: "*/5 * * * *"
+    - cron: "2,12,22,32,42,52 * * * *"
   workflow_dispatch: {}
 
 concurrency:
@@ -12,7 +12,7 @@ concurrency:
 jobs:
   grab:
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -43,6 +43,6 @@ jobs:
           printf '%s' "$SSH_PUBLIC_KEY" > ~/.ssh/id_ed25519.pub
       - name: grab arm instance
         env:
-          MAX_RUNTIME_SECONDS: "260"
+          MAX_RUNTIME_SECONDS: "1500"
           RETRY_SECONDS: "80"
         run: python grab_arm.py
