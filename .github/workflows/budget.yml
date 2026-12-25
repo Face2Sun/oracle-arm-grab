@@ -1,0 +1,76 @@
+name: budget-guard
+on:
+  workflow_dispatch:
+jobs:
+  budget:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install oci
+      - name: write oci config
+        env:
+          OCI_USER: ${{ secrets.OCI_USER }}
+          OCI_FINGERPRINT: ${{ secrets.OCI_FINGERPRINT }}
+          OCI_TENANCY: ${{ secrets.OCI_TENANCY }}
+          OCI_REGION: ${{ secrets.OCI_REGION }}
+          OCI_PRIVATE_KEY: ${{ secrets.OCI_PRIVATE_KEY }}
+        run: |
+          mkdir -p ~/.oci
+          printf '%s' "$OCI_PRIVATE_KEY" > ~/.oci/key.pem
+          chmod 600 ~/.oci/key.pem
+          cat > ~/.oci/config <<EOF
+          [DEFAULT]
+          user=$OCI_USER
+          fingerprint=$OCI_FINGERPRINT
+          tenancy=$OCI_TENANCY
+          region=$OCI_REGION
+          key_file=$HOME/.oci/key.pem
+          EOF
+      - name: create budget alert
+        run: |
+          python - <<'PY'
+          import oci
+          from oci.budget import BudgetsClient
+          from oci.budget.models import CreateBudgetDetails, CreateAlertRuleDetails, Target
+          from oci.identity import IdentityClient
+          cfg = oci.config.from_file()
+          tenancy = cfg["tenancy"]
+          email = None
+          try:
+              u = IdentityClient(cfg).get_user(cfg["user"]).data
+              email = getattr(u, "email", None)
+          except Exception as e:
+              print("get user email failed:", e)
+          print("alert email:", email)
+          bc = BudgetsClient(cfg)
+          existing = bc.list_budgets(compartment_id=tenancy).data
+          budget = next((b for b in existing if b.display_name == "free-tier-guard"), None)
+          if budget:
+              print("budget already exists:", budget.id)
+          else:
+              budget = bc.create_budget(CreateBudgetDetails(
+                  compartment_id=tenancy,
+                  display_name="free-tier-guard",
+                  amount=1,
+                  reset_period="MONTHLY",
+                  target_type="COMPARTMENT",
+                  targets=[Target(type="COMPARTMENT", values=[tenancy])],
+              )).data
+              print("budget created:", budget.id)
+          rules = bc.list_alert_rules(budget_id=budget.id).data
+          have = {r.threshold for r in rules}
+          for pct in (80, 100):
+              if pct in have:
+                  print(f"alert {pct}% already exists"); continue
+              details = CreateAlertRuleDetails(
+                  type="ACTUAL", threshold=pct, threshold_type="PERCENTAGE",
+                  display_name=f"spend-{pct}pct",
+                  message=f"Oracle Cloud spend reached {pct}% of $1 monthly budget",
+                  recipients=email,
+              )
+              r = bc.create_alert_rule(budget_id=budget.id, create_alert_rule_details=details).data
+              print(f"alert {pct}% created:", r.id)
+          print("done")
+          PY
