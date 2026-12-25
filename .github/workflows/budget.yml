@@ -33,7 +33,7 @@ jobs:
           python - <<'PY'
           import oci
           from oci.budget import BudgetClient
-          from oci.budget.models import CreateBudgetDetails, CreateAlertRuleDetails, Target
+          from oci.budget.models import CreateBudgetDetails, CreateAlertRuleDetails
           from oci.identity import IdentityClient
           cfg = oci.config.from_file()
           tenancy = cfg["tenancy"]
@@ -56,7 +56,7 @@ jobs:
                   amount=1,
                   reset_period="MONTHLY",
                   target_type="COMPARTMENT",
-                  targets=[Target(type="COMPARTMENT", values=[tenancy])],
+                  targets=[tenancy],
               )).data
               print("budget created:", budget.id)
           rules = bc.list_alert_rules(budget_id=budget.id).data
