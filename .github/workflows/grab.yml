@@ -44,5 +44,5 @@ jobs:
       - name: grab arm instance
         env:
           MAX_RUNTIME_SECONDS: "20000"
-          RETRY_SECONDS: "80"
+          RETRY_SECONDS: "40"
         run: python grab_arm.py
